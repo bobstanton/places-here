@@ -1,0 +1,11 @@
+{
+	"id": "places-here",
+	"name": "Places - HERE",
+	"version": "0.0.2",
+	"minAppVersion": "1.13.0",
+	"description": "Map provider for Places using HERE, with raster and vector maps, POI search, directions, and isochrones.",
+	"author": "Bob Stanton",
+	"authorUrl": "https://github.com/bobstanton",
+	"fundingUrl": "https://ko-fi.com/bobsoftware",
+	"isDesktopOnly": false
+}

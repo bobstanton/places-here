@@ -1,0 +1,44 @@
+{
+  "name": "places-here",
+  "version": "0.0.2",
+  "description": "Map provider for Places using HERE, with raster and vector maps, POI search, directions, and isochrones.",
+  "main": "main.js",
+  "scripts": {
+    "lint": "eslint src package.json manifest.json versions.json",
+    "rename": "node -e \"require('fs').rename('main.css', 'styles.css', () => { })\"",
+    "dev": "node esbuild.config.mjs && npm run rename",
+    "build": "npm run typecheck && npm run bundle",
+    "typecheck": "tsc --noEmit --pretty false --skipLibCheck",
+    "watch": "node esbuild.config.mjs watch",
+    "bundle": "node esbuild.config.mjs production && npm run rename",
+    "format": "node ../../vaultquery-tests/scripts/lint.mjs --format-only --repo . --fix",
+    "format:check": "node ../../vaultquery-tests/scripts/lint.mjs --format-only --repo ."
+  },
+  "keywords": [],
+  "author": "Bob Stanton",
+  "license": "AGPL-3.0-only",
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@eslint/json": "^2.1.1",
+    "@types/node": "^26.6.6",
+    "@typescript-eslint/parser": "^8.72.2",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.5.1",
+    "obsidian": "1.14.4",
+    "tslib": "2.9.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.72.2"
+  },
+  "dependencies": {
+    "@here/flexpolyline": "^0.1.0",
+    "maplibre-gl": "^6.18.0",
+    "places-shared": "git+https://github.com/bobstanton/places-shared.git#0.0.2"
+  },
+  "overrides": {
+    "typescript": "6.0.3",
+    "obsidian": "1.14.4",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.15"
+  }
+}
