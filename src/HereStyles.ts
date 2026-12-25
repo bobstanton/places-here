@@ -56,11 +56,16 @@ interface RasterStyleSpec {
   glyphs: string;
 }
 
+export function hereRasterUrl(styleId: string, apiKey: string): string {
+  const format = styleId.includes('satellite') ? 'jpeg' : 'png8';
+
+  return `https://maps.hereapi.com/v3/base/mc/{z}/{x}/{y}/${format}?apiKey=${encodeURIComponent(apiKey)}&style=${styleId}&size=512&ppi=200`;
+}
+
 export function buildHereRasterStyle(styleId: string, apiKey: string, year: number): RasterStyleSpec | undefined {
   if (!apiKey || !HERE_RASTER_STYLE_IDS.includes(styleId)) return undefined;
 
-  const format = styleId.includes('satellite') ? 'jpeg' : 'png8';
-  const tiles = `https://maps.hereapi.com/v3/base/mc/{z}/{x}/{y}/${format}?apiKey=${apiKey}&style=${styleId}&size=512&ppi=200`;
+  const tiles = hereRasterUrl(styleId, apiKey);
 
   return {
     version: 8,

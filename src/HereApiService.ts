@@ -1,13 +1,15 @@
+import { shape, arrayOf, optional, isText, isFiniteNumber } from "places-shared/utils";
 import { Place } from "places-shared/place";
 import { Coordinate, PlacesBoundingBox } from "places-shared/geo";
+import { km } from "places-shared/units";
 import { IPlaceExtensionSettings } from "places-shared/settings";
-import { IPlacesService, formatProviderApiError, lookupPlaceWithNearOrInQuery } from "places-shared/services";
-import { loggedRequestUrl as requestUrl, removeRedundantPlaceAddressParts } from "places-shared/utils";
+import { responseJson, IPlacesService, formatProviderApiError, lookupPlaceWithNearOrInQuery } from "places-shared/services";
+import { loggedRequestUrl as requestUrl, removeRedundantPlaceAddressParts, parseCountryCodes } from "places-shared/utils";
 
 const DISCOVER_URL = "https://discover.search.hereapi.com/v1/discover";
 const GEOCODE_URL = "https://geocode.search.hereapi.com/v1/geocode";
 const REVGEOCODE_URL = "https://revgeocode.search.hereapi.com/v1/revgeocode";
-const RESULT_LIMIT = 10;
+const RESULT_LIMIT = 100;
 
 interface HereAddress {
   label?: string;
@@ -25,6 +27,16 @@ interface HereItem {
   categories?: Array<{ name?: string }>;
   contacts?: Array<{ www?: Array<{ value?: string }> }>;
 }
+
+const text = optional(isText);
+const validItem = shape({
+  title: text,
+  address: optional(shape({ label: text, city: text, state: text, postalCode: text, countryName: text })),
+  position: optional(shape({ lat: isFiniteNumber, lng: isFiniteNumber })),
+  mapView: optional(shape({ west: isFiniteNumber, south: isFiniteNumber, east: isFiniteNumber, north: isFiniteNumber })),
+  categories: optional(arrayOf(shape({ name: text }))),
+  contacts: optional(arrayOf(shape({ www: optional(arrayOf(shape({ value: text }))) }))),
+});
 
 export class HereApiService implements IPlacesService {
   constructor(private readonly extensionSettings: IPlaceExtensionSettings) {}
@@ -64,7 +76,7 @@ export class HereApiService implements IPlacesService {
     }, "reverse geocoding");
   }
 
-  private async executeSearch(query: string, proximity?: { latitude: number; longitude: number }): Promise<Place[]> {
+  private async executeSearch(query: string, proximity?: Coordinate): Promise<Place[]> {
     // Discover needs a location context; without one, geocode answers the same free-text query.
     return proximity
       ? this.fetchItems(DISCOVER_URL, { q: query, at: `${proximity.latitude},${proximity.longitude}`, limit: String(RESULT_LIMIT) }, "place search")
@@ -85,7 +97,7 @@ export class HereApiService implements IPlacesService {
       if (bounds.isValid()) return bounds;
     }
 
-    return PlacesBoundingBox.fromCoordinates([{ latitude: item.position.lat, longitude: item.position.lng }], 2.0);
+    return PlacesBoundingBox.aroundPoint({ latitude: item.position.lat, longitude: item.position.lng }, km(2));
   }
 
   private async fetchItems(url: string, params: Record<string, string>, operation: string): Promise<Place[]> {
@@ -96,6 +108,10 @@ export class HereApiService implements IPlacesService {
 
   private async requestItems(url: string, params: Record<string, string>, operation: string): Promise<HereItem[]> {
     const search = new URLSearchParams({ ...params, apiKey: this.extensionSettings.apiKey });
+
+    const countries = parseCountryCodes(this.extensionSettings.country, 'upper');
+
+    if (params.q && countries.length) search.append("in", `countryCode:${countries.join(',')}`);
     const response = await requestUrl({ url: `${url}?${String(search)}`, throw: false });
 
     if (response.status >= 400) {
@@ -109,7 +125,7 @@ export class HereApiService implements IPlacesService {
       }));
     }
 
-    const data = response.json as { items?: HereItem[] };
+    const data = responseJson(response, shape({ items: optional(arrayOf(validItem)) }));
 
     return data.items ?? [];
   }

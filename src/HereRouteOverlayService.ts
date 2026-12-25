@@ -1,3 +1,4 @@
+import { shape, arrayOf, optional, isText, isFiniteNumber } from "places-shared/utils";
 import type * as GeoJSON from "geojson";
 import { IPlaceExtensionSettings } from "places-shared/settings";
 import {
@@ -18,6 +19,7 @@ import {
   formatRouteDistance,
   getIsochroneStyleColors,
   mapTravelMode,
+  responseJson,
 } from "places-shared/services";
 import { loggedRequestUrl as requestUrl } from "places-shared/utils";
 import { decode } from "@here/flexpolyline";
@@ -29,15 +31,14 @@ const HERE_MODES: { walk: string; bike: string; drive: string } = { walk: "pedes
 
 const hereRateLimits = new ProviderRateLimitTracker();
 
-interface HereSection {
-  polyline?: string;
-  summary?: { length?: number; duration?: number };
-}
-
-interface HereIsoline {
-  range?: { type?: string; value?: number };
-  polygons?: Array<{ outer?: string }>;
-}
+const section = shape({
+  polyline: optional(isText),
+  summary: optional(shape({ length: optional(isFiniteNumber), duration: optional(isFiniteNumber) })),
+});
+const isoline = shape({
+  range: optional(shape({ type: optional(isText), value: optional(isFiniteNumber) })),
+  polygons: optional(arrayOf(shape({ outer: optional(isText) }))),
+});
 
 export class HereRouteOverlayService implements RouteOverlayService {
   constructor(private readonly extensionSettings: IPlaceExtensionSettings) {}
@@ -98,7 +99,7 @@ export class HereRouteOverlayService implements RouteOverlayService {
         }));
       }
 
-      const data = response.json as { routes?: Array<{ sections?: HereSection[] }> };
+      const data = responseJson(response, shape({ routes: optional(arrayOf(shape({ sections: optional(arrayOf(section)) }))) }));
       const sections = data.routes?.[0]?.sections ?? [];
       const coordinates: number[][] = [];
       let distanceMeters = 0;
@@ -169,7 +170,7 @@ export class HereRouteOverlayService implements RouteOverlayService {
         }));
       }
 
-      const data = response.json as { isolines?: HereIsoline[] };
+      const data = responseJson(response, shape({ isolines: optional(arrayOf(isoline)) }));
 
       (data.isolines ?? []).forEach((isoline, index) => {
         const outer = isoline.polygons?.[0]?.outer;

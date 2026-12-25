@@ -50,7 +50,7 @@ export class HereMapBlockProcessor extends MapLibreProviderBase {
     return resolveHereGlyphsUrl(url);
   }
 
-  protected getSupportedStyles(): string[] {
+  protected override getSupportedStyles(): string[] {
     return HERE_STYLE_IDS;
   }
 
