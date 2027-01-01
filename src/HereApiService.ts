@@ -3,7 +3,7 @@ import { Place } from "places-shared/place";
 import { Coordinate, PlacesBoundingBox } from "places-shared/geo";
 import { km } from "places-shared/units";
 import { IPlaceExtensionSettings } from "places-shared/settings";
-import { responseJson, IPlacesService, formatProviderApiError, lookupPlaceWithNearOrInQuery } from "places-shared/services";
+import { ProviderRateLimitTracker, executeRateLimited, responseJson, IPlacesService, formatProviderApiError, lookupPlaceWithNearOrInQuery } from "places-shared/services";
 import { loggedRequestUrl as requestUrl, removeRedundantPlaceAddressParts, parseCountryCodes } from "places-shared/utils";
 
 const DISCOVER_URL = "https://discover.search.hereapi.com/v1/discover";
@@ -18,6 +18,8 @@ interface HereAddress {
   postalCode?: string;
   countryName?: string;
 }
+
+const searchLimits = new ProviderRateLimitTracker(0, "here");
 
 interface HereItem {
   title?: string;
@@ -112,7 +114,7 @@ export class HereApiService implements IPlacesService {
     const countries = parseCountryCodes(this.extensionSettings.country, 'upper');
 
     if (params.q && countries.length) search.append("in", `countryCode:${countries.join(',')}`);
-    const response = await requestUrl({ url: `${url}?${String(search)}`, throw: false });
+    const response = await executeRateLimited(searchLimits, "geocoding", () => requestUrl({ url: `${url}?${String(search)}`, throw: false }));
 
     if (response.status >= 400) {
       throw new Error(formatProviderApiError({

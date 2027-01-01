@@ -1,13 +1,20 @@
 import { App } from "obsidian";
 import { type UnitsSystem } from "places-shared/units";
 import { IPlaceExtensionSettings, type ResolvedMapConfig } from "places-shared/settings";
-import { logger, loggedRequestUrl as requestUrl } from "places-shared/utils";
+import { isRecord, logger, parseJson, loggedRequestUrl as requestUrl } from "places-shared/utils";
 import { MapLibreProviderBase, setGlRuntime, installMaplibreWorker } from "places-shared/obsidian/maplibre";
 import * as maplibregl from 'maplibre-gl';
 import type { StyleSpecification } from 'maplibre-gl';
 import maplibreWorkerCode from "maplibre-worker-bundle";
 
 import { HERE_STYLE_IDS, applyHereStyleFixups, buildHereRasterStyle, hereStyleUrl, resolveHereGlyphsUrl } from './HereStyles';
+
+function isHereStyle(value: unknown): value is StyleSpecification {
+  return isRecord(value) && value.version === 8 && isRecord(value.sources)
+    && Object.values(value.sources).every(source => isRecord(source) && typeof source.type === 'string')
+    && Array.isArray(value.layers)
+    && value.layers.every((layer: unknown) => isRecord(layer) && typeof layer.id === 'string' && typeof layer.type === 'string');
+}
 
 export class HereMapBlockProcessor extends MapLibreProviderBase {
   constructor(app: App, extensionSettings: IPlaceExtensionSettings, units: UnitsSystem, developerMode = false) {
@@ -38,7 +45,10 @@ export class HereMapBlockProcessor extends MapLibreProviderBase {
     try {
       const response = await requestUrl({ url });
 
-      return JSON.parse(new TextDecoder().decode(response.arrayBuffer)) as StyleSpecification;
+      const style = parseJson(new TextDecoder().decode(response.arrayBuffer));
+
+      if (!isHereStyle(style)) throw new Error('Invalid HERE map style.');
+      return style;
     } catch (error) {
       logger.scope('HERE').error('Error fetching map style:', error);
 

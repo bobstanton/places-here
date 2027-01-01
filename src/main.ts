@@ -12,8 +12,6 @@ import { PROVIDER_ICON } from "./provider-icon";
 import { rasterTilePreset } from 'places-shared/overlay';
 import { hereAttribution, hereRasterUrl, HERE_RASTER_MAX_ZOOM, HERE_STYLES, HERE_STYLE_IDS, HERE_STYLE_KINDS, hereStyleUrl } from "./HereStyles";
 import "maplibre-gl/dist/maplibre-gl.css";
-import "places-shared/error-styles.css";
-import "places-shared/maplibre-styles.css";
 
 const DEFAULT_SETTINGS: IPlaceExtensionSettings = {
   country: "usa",
@@ -43,12 +41,25 @@ export default class HerePlacePluginExtension extends Plugin implements IPlacePl
 
     return {
       overlayPresets: [
+        ...[
+          ['labels', 'Place and street names', ''],
+          ['transit', 'Public transportation', 'public_transit:all_systems'],
+          ['congestion-zones', 'Congestion charging zones', 'congestion_zones:all'],
+          ['environmental-zones', 'Environmental zones', 'environmental_zones:all'],
+          ['vehicle-restrictions', 'Vehicle access restrictions', 'vehicle_restrictions:active_and_inactive'],
+          ['low-speed-zones', 'Low-speed areas', 'low_speed_zones:all'],
+          ['truck-routes', 'Truck-preferred roads', 'truck_preferred_roads:all'],
+          ['pois', 'Points of interest', 'pois:all'],
+        ].map(([name, description, feature]) => rasterTilePreset({
+          ...tileOptions, id: name + '-here', description, maxZoom: HERE_RASTER_MAX_ZOOM,
+          url: () => `https://maps.hereapi.com/v3/${feature ? 'blank' : 'label'}/mc/{z}/{x}/{y}/png8?apiKey=${encodeURIComponent(extensionSettings.apiKey)}&size=256${feature ? '&features=' + feature : ''}`,
+        })),
         rasterTilePreset({
-          ...tileOptions, id: 'here-imagery', description: 'Satellite imagery without labels',
+          ...tileOptions, id: 'imagery-here', description: 'Satellite imagery without labels',
           url: () => hereRasterUrl('satellite.day', extensionSettings.apiKey), maxZoom: HERE_RASTER_MAX_ZOOM,
         }),
         rasterTilePreset({
-          ...tileOptions, id: 'here-traffic', description: 'Current traffic flow',
+          ...tileOptions, id: 'traffic-here', description: 'Current traffic flow',
           url: () => `https://traffic.maps.hereapi.com/v3/flow/mc/{z}/{x}/{y}/png?apiKey=${encodeURIComponent(extensionSettings.apiKey)}`,
         }),
       ],

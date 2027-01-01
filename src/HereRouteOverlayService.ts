@@ -18,6 +18,7 @@ import {
   formatProviderApiError,
   formatRouteDistance,
   getIsochroneStyleColors,
+  travelMatrixOverlay,
   mapTravelMode,
   responseJson,
 } from "places-shared/services";
@@ -29,7 +30,7 @@ const ISOLINES_URL = "https://isoline.router.hereapi.com/v8/isolines";
 
 const HERE_MODES: { walk: string; bike: string; drive: string } = { walk: "pedestrian", bike: "bicycle", drive: "car" };
 
-const hereRateLimits = new ProviderRateLimitTracker();
+const hereRateLimits = new ProviderRateLimitTracker(0, "here");
 
 const section = shape({
   polyline: optional(isText),
@@ -49,6 +50,7 @@ export class HereRouteOverlayService implements RouteOverlayService {
 
   getCapabilities(): RouteOverlayCapabilities {
     return {
+      matrix: true,
       routeOptimization: false,
       distanceIsochrones: true,
       polygonIsochrones: true,
@@ -59,6 +61,18 @@ export class HereRouteOverlayService implements RouteOverlayService {
 
   async getDirectionsOverlay(request: DirectionsOverlayRequest): Promise<GeoJSON.FeatureCollection> {
     assertProviderApiKey(this.extensionSettings.apiKey, "HERE");
+    if (request.matrix) return travelMatrixOverlay(request, async points => {
+      const [origin, ...destinations] = points.map(point => ({ lat: point.latitude, lng: point.longitude }));
+      const response = await executeRateLimited(hereRateLimits, "matrix", () => requestUrl({
+        url: `https://matrix.router.hereapi.com/v8/matrix?async=false&apiKey=${encodeURIComponent(this.extensionSettings.apiKey)}`,
+        method: "POST", contentType: "application/json", throw: false,
+        body: JSON.stringify({ origins: [origin], destinations, regionDefinition: { type: "auto" }, transportMode: this.toTransportMode(request.mode), matrixAttributes: ["travelTimes", "distances"] }),
+      }));
+      if (response.status >= 400) throw new Error(formatProviderApiError({ provider: "HERE", operation: "matrix", status: response.status, json: response.json, text: response.text }));
+      const { matrix } = responseJson(response, shape({ matrix: shape({ travelTimes: arrayOf(isFiniteNumber), distances: arrayOf(isFiniteNumber), errorCodes: optional(arrayOf(isFiniteNumber)) }) }));
+      const reachable = (value: number, index: number) => matrix.errorCodes?.[index] ? null : value;
+      return { durations: [matrix.travelTimes.map(reachable)], distances: [matrix.distances.map(reachable)] };
+    });
 
     if (request.optimize) {
       throw new Error("HERE does not offer route optimization.");
